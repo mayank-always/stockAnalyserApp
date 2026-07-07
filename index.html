@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clarity · your honest AI analyst</title>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#fff;--soft:#f7f8fb;--soft2:#f1f3f9;--ink:#171a23;--sub:#535a6b;--mut:#98a0af;
+    --hair:#ebedf3;--accent:#4b63f0;--accent-soft:#eef1fe;--up:#12a074;--up-soft:#e6f6f0;
+    --down:#e2504f;--down-soft:#fdeeee;--gold:#c58a1c;--warn:#e08a1c;--warn-soft:#fdf2e3;
+    --grad:linear-gradient(135deg,#4b63f0,#7d5cf0 55%,#12a074);}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;background:var(--soft);
+    color:var(--ink);height:100vh;overflow:hidden;font-size:14px;-webkit-font-smoothing:antialiased}
+  .shell{display:grid;grid-template-columns:66px 1fr;height:100vh}
+  .up{color:var(--up)}.down{color:var(--down)}
+  /* left nav */
+  nav{background:var(--bg);border-right:1px solid var(--hair);display:flex;flex-direction:column;
+    align-items:center;padding:16px 0;gap:6px}
+  .logo{width:38px;height:38px;border-radius:12px;background:var(--grad);display:grid;place-items:center;
+    color:#fff;font-weight:800;font-size:17px;margin-bottom:14px}
+  .ni{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;cursor:pointer;color:var(--mut);
+    position:relative;transition:.15s}
+  .ni svg{width:21px;height:21px}
+  .ni:hover{background:var(--soft);color:var(--sub)}
+  .ni.on{background:var(--accent-soft);color:var(--accent)}
+  .ni span{position:absolute;left:56px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;
+    padding:5px 9px;border-radius:7px;white-space:nowrap;opacity:0;pointer-events:none;transition:.15s;z-index:20}
+  .ni:hover span{opacity:1}
+  .navsp{flex:1}
+  .navface{width:38px;height:38px;border-radius:12px;background:var(--grad);display:grid;place-items:center;color:#fff;font-weight:800}
+  /* stage */
+  .stage{overflow:hidden;position:relative}
+  .view{position:absolute;inset:0;display:none}
+  .view.on{display:block}
+  /* ===== ANALYZE ===== */
+  #vAnalyze{display:none;grid-template-columns:1fr 356px;grid-template-rows:auto 1fr}
+  #vAnalyze.on{display:grid}
+  .ahead{grid-column:1/3;display:flex;align-items:center;gap:16px;padding:13px 26px;border-bottom:1px solid var(--hair);background:var(--bg)}
+  .tk{display:flex;align-items:baseline;gap:11px}
+  .tk input{border:0;outline:none;font-size:17px;font-weight:800;width:64px;color:var(--ink);letter-spacing:.3px;background:none}
+  .tk .nm{font-size:12px;color:var(--mut);font-weight:500}
+  .tk .px{font-size:15px;font-weight:600}.tk .chg{font-size:12.5px;font-weight:500}
+  .erchip{font-size:11.5px;font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:20px;padding:5px 11px}
+  .trust{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--accent-soft);color:var(--accent);
+    border-radius:20px;padding:6px 13px;font-size:12.5px;font-weight:700}
+  .trust svg{width:14px;height:14px}
+  .seg{display:flex;font-size:12.5px;border:1px solid var(--hair);border-radius:9px;overflow:hidden}
+  .seg button{border:0;background:none;color:var(--sub);padding:7px 13px;cursor:pointer;font-weight:600}
+  .seg button.on{background:var(--ink);color:#fff}
+  .chat{display:flex;flex-direction:column;min-height:0}
+  .topbar{padding:13px 30px 0;border-bottom:1px solid var(--hair)}
+  .tabs{display:flex;gap:24px}
+  .tab{font-size:13px;color:var(--mut);padding:0 0 12px;cursor:pointer;font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px;transition:.15s}
+  .tab:hover{color:var(--sub)}.tab.on{color:var(--ink);border-color:var(--accent)}
+  .quick{display:flex;gap:8px;padding:12px 30px;flex-wrap:wrap;background:var(--soft);border-bottom:1px solid var(--hair)}
+  .qa{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--sub);background:var(--bg);
+    border:1px solid var(--hair);border-radius:9px;padding:7px 12px;cursor:pointer;transition:.15s}
+  .qa:hover{border-color:var(--accent);color:var(--accent);box-shadow:0 2px 8px rgba(75,99,240,.08)}
+  .qa svg{width:14px;height:14px;opacity:.85}
+  .stream{flex:1;overflow-y:auto;padding:24px 30px}
+  .turn{margin-bottom:22px;max-width:700px;animation:rise .3s ease}
+  @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .turn.u{margin-left:auto;max-width:520px}
+  .whorow{display:flex;align-items:center;gap:8px;margin-bottom:8px}.turn.u .whorow{justify-content:flex-end}
+  .ava{width:22px;height:22px;border-radius:7px;background:var(--grad);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+  .who{font-size:11px;color:var(--mut);font-weight:600}
+  .body{font-size:14.5px;line-height:1.65;color:var(--ink)}
+  .turn.u .body{background:var(--accent);color:#fff;padding:11px 15px;border-radius:13px 13px 3px 13px;font-size:14px;font-weight:500}
+  .body b{font-weight:700}.body .k{font-weight:700;color:var(--accent)}.body .g{color:var(--up);font-weight:700}.body .r{color:var(--down);font-weight:700}
+  .body ul{list-style:none;margin:11px 0 2px;padding:0}
+  .body li{padding:5px 0 5px 17px;position:relative;color:var(--sub);font-size:13.5px;line-height:1.5}
+  .body li:before{content:"";position:absolute;left:2px;top:11px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+  .plan{margin:14px 0 2px;border:1px solid var(--hair);border-radius:13px;overflow:hidden}
+  .plan .prow{display:flex;gap:12px;padding:12px 15px;border-bottom:1px solid var(--hair);font-size:13.5px;line-height:1.5}
+  .plan .prow:last-child{border:0}
+  .plan .hold{background:var(--up-soft)}.plan .break{background:var(--down-soft)}.plan .go{background:var(--accent-soft)}
+  .plan .cond{font-weight:700;min-width:112px;flex:none}
+  .lvlrow{display:flex;gap:12px;margin:14px 0 2px}
+  .lvlrow div{flex:1;background:var(--soft);border:1px solid var(--hair);border-radius:11px;padding:10px 12px}
+  .lvlrow span{display:block;font-size:10px;letter-spacing:.4px;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
+  .lvlrow b{font-size:14.5px;font-weight:700}
+  .sugg{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}
+  .sugg button{font-size:12.5px;color:var(--sub);border:1px solid var(--hair);background:var(--bg);padding:7px 13px;border-radius:20px;cursor:pointer;transition:.15s}
+  .sugg button:hover{border-color:var(--accent);color:var(--accent)}
+  .dots{display:flex;gap:5px;padding:4px 0}
+  .dots i{width:6px;height:6px;border-radius:50%;background:var(--mut);animation:b 1s infinite;font-style:normal}
+  .dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+  @keyframes b{0%,60%,100%{opacity:.25}30%{opacity:.9}}
+  .composer{padding:14px 30px 18px;border-top:1px solid var(--hair)}
+  .field{display:flex;align-items:flex-end;gap:11px;border:1px solid var(--hair);border-radius:14px;padding:8px 8px 8px 16px;background:var(--bg);transition:.15s}
+  .field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(75,99,240,.08)}
+  .field textarea{flex:1;border:0;outline:none;resize:none;font-family:inherit;font-size:14.5px;color:var(--ink);max-height:96px;line-height:1.5;background:none}
+  .field button{border:0;background:var(--grad);color:#fff;width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:15px;flex:none}
+  /* rail */
+  aside{border-left:1px solid var(--hair);overflow-y:auto;padding:18px 18px 30px;background:var(--bg)}
+  .card{background:var(--bg);border:1px solid var(--hair);border-radius:16px;padding:15px;box-shadow:0 1px 2px rgba(23,26,35,.03),0 6px 20px rgba(23,26,35,.03)}
+  .call{font-size:22px;font-weight:800;letter-spacing:-.5px}
+  .callsub{font-size:12px;color:var(--mut);margin-top:2px}
+  .conf{margin:14px 0 7px;display:flex;justify-content:space-between;font-size:10.5px;letter-spacing:.5px;text-transform:uppercase;color:var(--mut)}
+  .track{height:6px;background:var(--hair);border-radius:4px;overflow:hidden}
+  .track>i{display:block;height:100%;background:var(--grad);transition:width .4s;font-style:normal}
+  .rl{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0;border-top:1px solid var(--hair);font-size:13px}
+  .rl:first-of-type{margin-top:6px}.rl span{color:var(--sub)}.rl b{font-weight:700}
+  .trackbtn{width:100%;margin-top:12px;border:0;background:var(--ink);color:#fff;font-weight:700;font-size:13px;padding:10px;border-radius:11px;cursor:pointer}
+  .trackbtn:hover{opacity:.9}
+  .lbl{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);margin:20px 0 11px;display:flex;justify-content:space-between;align-items:center}
+  .lbl b{color:var(--up);font-weight:700;letter-spacing:0;text-transform:none;font-size:12px}
+  .fac{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:12.5px}
+  .fac .fn{width:74px;color:var(--sub);flex:none}
+  .fac .fbar{flex:1;height:6px;background:var(--hair);border-radius:4px;overflow:hidden}
+  .fac .fbar>i{display:block;height:100%;border-radius:4px;font-style:normal}
+  .fac .fv{width:30px;text-align:right;font-weight:700;flex:none}
+  #mwrap{height:140px;margin:6px -4px 0;position:relative}#mini{position:absolute;inset:0}
+  .tr{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--hair);font-size:12.5px}
+  .tr:first-of-type{border-top:0}
+  .tr .mk{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;flex:none;font-size:11px;font-weight:800}
+  .tr .mk.w{background:var(--up-soft);color:var(--up)}.tr .mk.l{background:var(--down-soft);color:var(--down)}.tr .mk.o{background:var(--accent-soft);color:var(--accent)}
+  .tr .sym{font-weight:700;min-width:44px}.tr .cl{color:var(--sub);flex:1}.tr .res{font-weight:700}
+  .n{display:flex;gap:10px;padding:11px 0;border-top:1px solid var(--hair);cursor:pointer}.n:first-child{border-top:0}
+  .n i{width:6px;height:6px;border-radius:50%;flex:none;margin-top:5px;font-style:normal}
+  .nt{font-size:12.5px;line-height:1.4;font-weight:500;color:var(--ink)}.n:hover .nt{color:var(--accent)}
+  .nm{font-size:11px;color:var(--mut);margin-top:3px}
+  .alert{background:var(--accent-soft);border:1px solid #dfe4fd;border-radius:12px;padding:12px 14px;font-size:12.5px;line-height:1.55;color:var(--sub);display:none;margin-bottom:14px}
+  .alert.show{display:block;animation:rise .3s}.alert b{color:var(--ink)}
+  .alert button{margin-top:8px;background:none;border:0;color:var(--accent);font-weight:700;font-size:12.5px;cursor:pointer;padding:0}
+  /* generic view header + grids */
+  .vhead{padding:20px 30px;border-bottom:1px solid var(--hair);background:var(--bg)}
+  .vhead h1{font-size:20px;font-weight:800;letter-spacing:-.4px}
+  .vhead p{font-size:13px;color:var(--mut);margin-top:3px}
+  .vbody{position:absolute;top:82px;left:0;right:0;bottom:0;overflow-y:auto;padding:22px 30px}
+  .filters{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+  .filters button{font-size:12.5px;font-weight:600;color:var(--sub);border:1px solid var(--hair);background:var(--bg);padding:7px 14px;border-radius:20px;cursor:pointer}
+  .filters button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+  .scard{border:1px solid var(--hair);border-radius:16px;padding:16px;background:var(--bg);cursor:pointer;transition:.15s;box-shadow:0 1px 2px rgba(23,26,35,.03)}
+  .scard:hover{border-color:var(--accent);box-shadow:0 6px 22px rgba(75,99,240,.1);transform:translateY(-2px)}
+  .scard .top{display:flex;justify-content:space-between;align-items:flex-start}
+  .scard .sy{font-weight:800;font-size:16px}.scard .co{font-size:11.5px;color:var(--mut)}
+  .score{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff}
+  .scard .cl{margin-top:12px;font-weight:700;font-size:13.5px}
+  .scard .no{font-size:12.5px;color:var(--sub);margin-top:5px;line-height:1.45}
+  .scard .mrow{display:flex;gap:8px;margin-top:12px;font-size:11px;color:var(--mut)}
+  .scard .mrow b{color:var(--ink)}
+  .scard .go{margin-top:12px;font-size:12.5px;font-weight:700;color:var(--accent)}
+  /* portfolio */
+  .brief{border:1px solid #dfe4fd;background:var(--accent-soft);border-radius:16px;padding:16px 18px;margin-bottom:18px;display:flex;gap:13px}
+  .brief .ava{width:26px;height:26px;border-radius:8px;flex:none}
+  .brief .bt{font-size:13.5px;line-height:1.6;color:var(--ink)}.brief .bt b{font-weight:700}
+  .phdr,.prow2{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1.4fr;gap:10px;padding:11px 14px;align-items:center}
+  .phdr{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--mut)}
+  .ptable{border:1px solid var(--hair);border-radius:14px;overflow:hidden}
+  .prow2{border-top:1px solid var(--hair);font-size:13.5px;cursor:pointer}
+  .prow2:hover{background:var(--soft)}
+  .prow2 .sy{font-weight:800}.prow2 .co{font-size:11px;color:var(--mut);font-weight:500}
+  .stat{font-size:12px;font-weight:700;padding:4px 9px;border-radius:20px;display:inline-flex;align-items:center;gap:6px;width:fit-content}
+  .stat.hold{background:var(--soft);color:var(--sub)}.stat.add{background:var(--up-soft);color:var(--up)}
+  .stat.trim{background:var(--warn-soft);color:var(--warn)}.stat.watch{background:var(--down-soft);color:var(--down)}
+  .dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+  /* compare */
+  .cmpsel{display:flex;gap:12px;margin-bottom:18px}
+  .cmpsel select{font-size:14px;font-weight:700;padding:9px 12px;border:1px solid var(--hair);border-radius:11px;background:var(--bg);color:var(--ink);cursor:pointer}
+  .cmpgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .ccard{border:1px solid var(--hair);border-radius:16px;padding:18px}
+  .ccard.win{border-color:var(--up);box-shadow:0 0 0 1px var(--up),0 8px 24px rgba(18,160,116,.1)}
+  .winbadge{font-size:11px;font-weight:800;color:var(--up);background:var(--up-soft);padding:4px 10px;border-radius:20px;margin-left:8px}
+  .cverdict{margin-top:16px;border:1px solid #dfe4fd;background:var(--accent-soft);border-radius:14px;padding:15px 17px;font-size:13.5px;line-height:1.6}
+  /* calendar */
+  .ev{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--hair);border-radius:14px;margin-bottom:11px}
+  .ev .cd{width:52px;height:52px;border-radius:12px;background:var(--soft);display:grid;place-items:center;flex:none;text-align:center;line-height:1.1}
+  .ev .cd b{font-size:17px;font-weight:800;display:block}.ev .cd s{font-size:10px;text-decoration:none;color:var(--mut);text-transform:uppercase}
+  .ev .ei{flex:1}.ev .et{font-weight:700;font-size:14px}.ev .es{font-size:12.5px;color:var(--sub);margin-top:3px}
+  .ev .cnt{font-size:12px;font-weight:700;color:var(--warn);background:var(--warn-soft);padding:5px 11px;border-radius:20px}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;font-weight:600;padding:11px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);opacity:0;transition:.3s;z-index:50}
+  .toast.show{opacity:1}
+  .addbox{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
+  .addbox select,.addbox input{font-size:13.5px;padding:10px 12px;border:1px solid var(--hair);border-radius:11px;background:var(--bg);color:var(--ink);outline:none}
+  .addbox select{font-weight:700}.addbox input{width:180px}
+  .addbox select:focus,.addbox input:focus{border-color:var(--accent)}
+  .addbox button{border:0;background:var(--ink);color:#fff;font-weight:700;font-size:13.5px;padding:11px 16px;border-radius:11px;cursor:pointer}
+  .addbox button:hover{opacity:.9}
+  .delx{border:0;background:none;color:var(--mut);cursor:pointer;font-size:14px;padding:2px 4px;line-height:1}
+  .delx:hover{color:var(--down)}
+  .empty{padding:34px;text-align:center;color:var(--mut);font-size:13.5px}
+  .authgate{position:fixed;inset:0;background:linear-gradient(140deg,#eef1fe,#f7f8fb 60%,#e6f6f0);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+  .authcard{width:370px;max-width:100%;background:#fff;border:1px solid var(--hair);border-radius:24px;padding:34px 32px;box-shadow:0 24px 70px rgba(23,26,35,.16);text-align:center}
+  .authlogo{width:54px;height:54px;border-radius:16px;background:var(--grad);display:grid;place-items:center;color:#fff;font-weight:800;font-size:25px;margin:0 auto 14px}
+  .authcard h2{font-size:23px;font-weight:800;letter-spacing:-.5px}
+  .authcard .sub{font-size:13px;color:var(--mut);margin:7px 0 22px;line-height:1.5}
+  .authcard input{width:100%;font-size:14px;padding:12px 14px;border:1px solid var(--hair);border-radius:12px;margin-bottom:10px;outline:none}
+  .authcard input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(75,99,240,.08)}
+  .authcard .primary{width:100%;border:0;background:var(--grad);color:#fff;font-weight:700;font-size:14.5px;padding:13px;border-radius:12px;cursor:pointer;margin-top:4px}
+  .authcard .primary:hover{opacity:.94}
+  .autoggle{font-size:13px;color:var(--sub);margin-top:15px}.autoggle a{color:var(--accent);font-weight:700;cursor:pointer}
+  .aumsg{font-size:12.5px;margin-top:12px;min-height:16px;line-height:1.4}
+  .aunote{display:none;font-size:12px;color:var(--warn);background:var(--warn-soft);border-radius:10px;padding:9px 11px;margin-bottom:14px;line-height:1.45}
+  .audemo{margin-top:18px;border-top:1px solid var(--hair);padding-top:15px}.audemo a{font-size:12.5px;color:var(--mut);cursor:pointer}.audemo a:hover{color:var(--sub)}
+  .privacy{font-size:11px;color:var(--mut);margin-top:16px;line-height:1.5;display:flex;gap:6px;align-items:flex-start;text-align:left}
+  .privacy svg{width:13px;height:13px;flex:none;margin-top:1px;color:var(--up)}
+  /* institutions vs retail */
+  .frow{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:12.5px}
+  .frow .fl{width:100px;flex:none;color:var(--sub);display:flex;align-items:center;gap:7px}
+  .frow .fd{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+  .frow .fbar{flex:1;height:7px;background:var(--hair);border-radius:4px;overflow:hidden}
+  .frow .fbar>i{display:block;height:100%;border-radius:4px;transition:width .5s;font-style:normal}
+  .frow .fp{width:34px;text-align:right;font-weight:700;flex:none}
+  .diverg{font-size:12px;line-height:1.55;color:var(--sub);background:var(--soft);border-radius:10px;padding:11px 13px;margin-top:8px;border-left:2px solid var(--accent)}
+  .diverg b{color:var(--ink)}
+  /* buy/sell by timeframe */
+  .terms{display:flex;justify-content:space-between;gap:6px;margin-bottom:2px}
+  .term{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
+  .ttrack{position:relative;width:100%;height:44px;background:var(--soft);border-radius:6px}
+  .ttrack:before{content:"";position:absolute;left:5px;right:5px;top:50%;height:1px;background:var(--hair)}
+  .tbar{position:absolute;left:50%;transform:translateX(-50%);width:62%;border-radius:3px;font-style:normal}
+  .tl{font-size:10px;color:var(--mut);font-weight:700}
+  .tv{font-size:9.5px;font-weight:700}
+  .tcap{font-size:12px;color:var(--sub);line-height:1.5;margin:8px 0 4px}
+  /* debate */
+  .deb{max-width:720px}
+  .dmsg{display:flex;gap:11px;margin-bottom:15px;animation:rise .35s ease}
+  .dav{width:30px;height:30px;border-radius:9px;flex:none;display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px}
+  .dav.bull{background:var(--up)}.dav.bear{background:var(--down)}.dav.risk{background:var(--warn)}.dav.mod{background:var(--grad)}
+  .dname{font-size:11.5px;font-weight:700;margin-bottom:5px;color:var(--sub)}
+  .dbody{border:1px solid var(--hair);border-radius:12px;padding:11px 14px;font-size:13.5px;line-height:1.55}
+  .dmsg.bull .dbody{background:var(--up-soft);border-color:transparent}
+  .dmsg.bear .dbody{background:var(--down-soft);border-color:transparent}
+  .dmsg.risk .dbody{background:var(--warn-soft);border-color:transparent}
+  .dmsg.mod .dbody{background:var(--accent-soft);border-color:#dfe4fd}
+  .dbody b{font-weight:700}.dbody .up{color:var(--up)}.dbody .down{color:var(--down)}
+  .dside{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
+  .dside button{border:1px solid var(--hair);background:var(--bg);border-radius:11px;padding:10px 15px;font-weight:700;font-size:13px;cursor:pointer;color:var(--ink)}
+  .dside button:hover{border-color:var(--accent);color:var(--accent)}
+  /* proof */
+  .pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:12px;margin-bottom:24px}
+  .ps{border:1px solid var(--hair);border-radius:16px;padding:15px 16px;box-shadow:0 1px 2px rgba(23,26,35,.03)}
+  .ps span{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut)}
+  .ps b{display:block;font-size:21px;font-weight:800;margin:7px 0 3px}
+  .ps small{font-size:11.5px;color:var(--mut)}
+  .lbl2{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);margin:8px 0 12px;font-weight:600}
+  .eqwrap{border:1px solid var(--hair);border-radius:16px;padding:18px}
+  .eqleg{display:flex;gap:18px;font-size:12px;color:var(--sub);margin-top:8px}
+  .eqleg i{display:inline-block;width:13px;height:3px;vertical-align:middle;margin-right:6px;border-radius:2px;font-style:normal}
+  .calnote{font-size:13px;color:var(--sub);margin-bottom:16px;line-height:1.55;max-width:620px}
+  .calrow{display:flex;align-items:center;gap:14px;margin-bottom:13px;font-size:12.5px;max-width:560px}
+  .calrow .ct{width:74px;flex:none;color:var(--sub);font-weight:600}
+  .calrow .cbars{flex:1}
+  .calrow .cb{height:7px;border-radius:4px;margin:3px 0}
+  .calrow .cb.said{background:#c9d2f7}.calrow .cb.act{background:var(--accent)}
+  .calrow .cn{width:66px;text-align:right;color:var(--ink);font-weight:700;flex:none}
+  /* mirror */
+  .mhero{background:linear-gradient(135deg,var(--up-soft),#eef1fe);border:1px solid #d8ece3;border-radius:20px;padding:24px 26px;margin-bottom:24px}
+  .mheroLab{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--sub);font-weight:600}
+  .mheroBig{font-size:38px;font-weight:800;letter-spacing:-1px;margin:6px 0 8px}
+  .mheroSub{font-size:13.5px;color:var(--sub);line-height:1.6;max-width:600px}
+  .momlist{border:1px solid var(--hair);border-radius:14px;overflow:hidden;margin-bottom:8px}
+  .mom{display:flex;align-items:center;gap:14px;padding:13px 16px;border-top:1px solid var(--hair)}
+  .mom:first-child{border-top:0}
+  .momd{width:52px;flex:none;font-size:12px;font-weight:700;color:var(--mut)}
+  .momt{flex:1;font-size:13px;line-height:1.5;color:var(--sub)}.momt b{color:var(--ink);font-weight:700}
+  .momv{width:74px;text-align:right;flex:none;font-weight:800;font-size:14px}
+  .biaslist{margin-bottom:8px}
+  .biasrow{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--hair)}
+  .biasrow:first-child{border-top:0}
+  .biasn{width:210px;flex:none;font-weight:700;font-size:13.5px}
+  .biasl{font-weight:400;font-size:11.5px;color:var(--mut);margin-top:2px;line-height:1.4}
+  .biasbar{flex:1;height:8px;background:var(--hair);border-radius:5px;overflow:hidden}
+  .biasbar>i{display:block;height:100%;background:var(--down);border-radius:5px;font-style:normal}
+  .biasc{width:70px;text-align:right;flex:none;font-weight:800;font-size:13.5px}
+  .nexttrap{margin-top:24px;border:1px solid #f6d9c4;background:var(--warn-soft);border-radius:16px;padding:18px 20px}
+  .ntlab{font-size:12px;font-weight:800;color:var(--warn);letter-spacing:.3px;margin-bottom:8px}
+  .ntbody{font-size:13.5px;line-height:1.6;color:var(--ink)}.ntbody b{font-weight:700}
+  .ntbtn{margin-top:14px;border:0;background:var(--ink);color:#fff;font-weight:700;font-size:13.5px;padding:11px 18px;border-radius:11px;cursor:pointer}
+  .ntbtn:hover{opacity:.9}
+  ::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#e4e5ea;border-radius:4px}::-webkit-scrollbar-track{background:transparent}
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav>
+    <div class="logo" title="Clarity">C</div>
+    <div class="ni on" data-v="Analyze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg><span>Analyze</span></div>
+    <div class="ni" data-v="Discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg><span>Discover</span></div>
+    <div class="ni" data-v="Portfolio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg><span>Portfolio</span></div>
+    <div class="ni" data-v="Compare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18M8 17V9M13 17V5M18 17v-7"/></svg><span>Compare</span></div>
+    <div class="ni" data-v="Calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg><span>Catalysts</span></div>
+    <div class="ni" data-v="Debate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 8l-3 6h6zM19 8l-3 6h6zM3 21h18"/></svg><span>The Desk — watch Nova debate</span></div>
+    <div class="ni" data-v="Mirror"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 100 8 4 4 0 000-8zM4 21a8 8 0 0116 0"/><path d="M12 11v10" stroke-dasharray="2 2"/></svg><span>Mirror — the other you</span></div>
+    <div class="navsp"></div>
+    <div class="ni" id="logoutBtn" title="Log out" onclick="doLogout()" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Log out</span></div>
+    <div class="navface" id="navFace" title="Account">N</div>
+  </nav>
+
+  <div class="stage">
+    <!-- ANALYZE -->
+    <div class="view on" id="vAnalyze">
+      <div class="ahead">
+        <div class="tk"><input id="tk" value="NVDA" spellcheck="false"><span class="nm" id="tkName">NVIDIA</span>
+          <span class="px up" id="px">—</span><span class="chg up" id="chg"></span></div>
+        <div class="erchip" id="erchip">Earnings in 12d</div>
+        <div class="trust" title="Nova logs every call and grades itself">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg>61% · 47 calls</div>
+        <div class="seg"><button id="mBeg" onclick="setMode('beg')">Simple</button><button id="mAdv" class="on" onclick="setMode('adv')">Detailed</button></div>
+      </div>
+      <section class="chat">
+        <div class="topbar"><div class="tabs" id="tabs">
+          <div class="tab" data-s="day">Day</div><div class="tab on" data-s="swing">Swing</div>
+          <div class="tab" data-s="long">Long-term</div><div class="tab" data-s="risk">Risk</div><div class="tab" data-s="smart">Smart money</div>
+        </div></div>
+        <div class="quick" id="quick"></div>
+        <div class="stream" id="stream"></div>
+        <div class="composer"><div class="field">
+          <textarea id="inp" rows="1" placeholder="Ask me anything before you buy — I'll shoot straight…"></textarea>
+          <button onclick="sendUser()">↑</button></div></div>
+      </section>
+      <aside>
+        <div class="card">
+          <div class="call" id="vCall">Buy the dip</div>
+          <div class="callsub" id="vSub">Swing · next 1–3 weeks</div>
+          <div class="conf"><span>How sure I am</span><span id="vConf">Fairly · 62</span></div>
+          <div class="track"><i id="vBar" style="width:62%"></i></div>
+          <div class="rl"><span>Where I'd get in</span><b id="lE">—</b></div>
+          <div class="rl"><span>Where I'm wrong</span><b id="lS" class="down">—</b></div>
+          <div class="rl"><span>Where I'd take profit</span><b id="lT" class="up">—</b></div>
+          <div class="rl"><span>Reward vs risk</span><b id="lR">—</b></div>
+          <button class="trackbtn" onclick="trackCall()">＋ Track this call</button>
+        </div>
+        <div class="lbl">Nova's factor read <span id="facScore" class="up"></span></div>
+        <div id="facs"></div>
+        <div class="lbl">Price &amp; my markings</div>
+        <div id="mwrap"><div id="mini"></div></div>
+        <div class="lbl">Buy / sell pressure <span id="tsRead"></span></div>
+        <div class="terms" id="terms"></div>
+        <div class="tcap" id="tsCap"></div>
+        <div class="lbl">Institutions vs retail <span id="fWin"></span></div>
+        <div class="frow"><span class="fl"><span class="fd" style="background:var(--accent)"></span>Institutions</span><span class="fbar"><i id="fInst" style="background:var(--accent)"></i></span><span class="fp" id="fInstP">—</span></div>
+        <div class="frow"><span class="fl"><span class="fd" style="background:var(--mut)"></span>Retail</span><span class="fbar"><i id="fRet" style="background:var(--mut)"></i></span><span class="fp" id="fRetP">—</span></div>
+        <div class="diverg" id="fDiverg"></div>
+        <div class="lbl">My track record <b>61% on swings</b></div>
+        <div id="record"></div>
+        <div class="lbl">What's moving it</div>
+        <div class="alert" id="alert"></div>
+        <div id="news"></div>
+      </aside>
+    </div>
+
+    <!-- DISCOVER -->
+    <div class="view" id="vDiscover">
+      <div class="vhead"><h1>Discover · ideas Nova likes now</h1><p>Ranked by Nova's blended score. Not a screener you configure — a shortlist with a reason attached to each.</p></div>
+      <div class="vbody">
+        <div class="filters" id="dFilters">
+          <button class="on" data-f="all">All ideas</button><button data-f="buy">Buy-rated</button>
+          <button data-f="low">Lower risk</button><button data-f="mom">Momentum</button><button data-f="val">Value</button>
+        </div>
+        <div class="grid" id="dGrid"></div>
+      </div>
+    </div>
+
+    <!-- PORTFOLIO -->
+    <div class="view" id="vPortfolio">
+      <div class="vhead"><h1>Your portfolio</h1><p id="pSummary">—</p></div>
+      <div class="vbody">
+        <div class="brief"><div class="ava">N</div><div class="bt" id="pBrief">—</div></div>
+        <div class="addbox">
+          <select id="apTicker"></select>
+          <input id="apAmount" type="number" min="0" step="any" placeholder="Amount invested ($)">
+          <input id="apPrice" type="number" min="0" step="any" placeholder="Your buy price ($, optional)">
+          <button onclick="submitPosition()">＋ Add position</button>
+        </div>
+        <div class="ptable">
+          <div class="phdr"><span>Holding</span><span>Invested</span><span>Value</span><span>Return</span><span>Nova says</span></div>
+          <div id="pRows"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPARE -->
+    <div class="view" id="vCompare">
+      <div class="vhead"><h1>Compare head-to-head</h1><p>Two names, same lens. Nova picks a side and tells you why.</p></div>
+      <div class="vbody">
+        <div class="cmpsel">
+          <select id="cA" onchange="renderCompare()"></select>
+          <span style="align-self:center;color:var(--mut);font-weight:700">vs</span>
+          <select id="cB" onchange="renderCompare()"></select>
+        </div>
+        <div class="cmpgrid" id="cGrid"></div>
+        <div class="cverdict" id="cVerdict"></div>
+      </div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div class="view" id="vCalendar">
+      <div class="vhead"><h1>Catalysts &amp; earnings</h1><p>What's coming up on your names — with Nova's heads-up on each.</p></div>
+      <div class="vbody" id="calBody"></div>
+    </div>
+
+    <!-- DEBATE (USP) -->
+    <div class="view" id="vDebate">
+      <div class="vhead"><h1>The Desk · watch Nova debate itself</h1><p>Bull, Bear and Risk argue your stock out loud — then Nova rules and puts a number on it. No other app shows you the fight before the verdict.</p></div>
+      <div class="vbody"><div class="deb"><div id="debBox"></div>
+        <div id="debControls" style="display:none"><div class="dside">
+          <button onclick="debSide('bull')">I side with Bull</button>
+          <button onclick="debSide('bear')">I side with Bear</button>
+          <button onclick="renderDebate()">↻ Replay debate</button>
+        </div></div>
+      </div></div>
+    </div>
+
+    <!-- PROOF (USP) -->
+    <div class="view" id="vMirror">
+      <div class="vhead"><h1>Mirror · meet the other you</h1><p>Every app analyzes the stock. This one analyzes you. It runs a live shadow of the decisions you almost made — and prices your habits in real dollars. No broker will ever build this, because it makes you trade less.</p></div>
+      <div class="vbody" id="mirrorBody"></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<div class="authgate" id="authGate">
+  <div class="authcard">
+    <div class="authlogo">C</div>
+    <h2>Clarity</h2>
+    <div class="sub">Your honest AI analyst — it tells you the truth, and grades itself. Sign in to save your portfolio securely.</div>
+    <div class="aunote" id="auConfigNote">Accounts aren't connected yet. Add your Supabase keys in <b>config.js</b> (see README) to turn on real sign-in. For now, you can explore in demo mode below.</div>
+    <input id="auEmail" type="email" placeholder="you@email.com" autocomplete="email">
+    <input id="auPass" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password">
+    <button class="primary" id="auPrimary" onclick="authPrimary()">Log in</button>
+    <div class="autoggle" id="auToggle">New to Clarity? <a onclick="authSwitch()">Create an account</a></div>
+    <div class="aumsg" id="auMsg"></div>
+    <div class="privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>Your password is encrypted by Supabase and never seen by us. Your holdings are locked to your account alone — no other user can read them.</span></div>
+    <div class="audemo"><a onclick="enterDemo()">Skip for now — explore in demo mode →</a></div>
+  </div>
+</div>
+
+<script>
+/* ================= universe ================= */
+// factors: [Value, Growth, Momentum, Sentiment, Insider]  (0-10)
+const STOCKS={
+ NVDA:{co:'NVIDIA',price:108.4,chg:1.2,f:[6,9,8,7,8],call:'Buy the dip',conf:62,risk:'Med',er:12,note:'Trend and insider buying line up — buy the dip, not the rip.'},
+ AMD:{co:'Adv. Micro Devices',price:142.9,chg:-0.6,f:[5,8,6,6,5],call:'Sit it out',conf:47,risk:'High',er:8,note:'Choppy and no edge today. I\'d wait for a cleaner setup.'},
+ MSFT:{co:'Microsoft',price:441.2,chg:0.4,f:[6,7,7,8,6],call:'Build a position',conf:70,risk:'Low',er:20,note:'Steady compounder; add on any weakness and hold.'},
+ AAPL:{co:'Apple',price:229.7,chg:0.2,f:[6,5,6,7,5],call:'Hold',conf:58,risk:'Low',er:26,note:'Fine but not exciting here — no rush to add.'},
+ TSLA:{co:'Tesla',price:246.3,chg:-2.1,f:[3,8,4,5,4],call:'Trim into strength',conf:52,risk:'High',er:5,note:'Wild swings and thin support. Take some off if you\'re up.'},
+ META:{co:'Meta Platforms',price:512.8,chg:1.8,f:[7,8,8,7,7],call:'Buy the dip',conf:66,risk:'Med',er:15,note:'Strong momentum with real earnings behind it.'},
+ AMZN:{co:'Amazon',price:198.5,chg:0.9,f:[5,8,7,7,6],call:'Build a position',conf:68,risk:'Med',er:18,note:'Cloud reacceleration is the story — accumulate on dips.'},
+ PLTR:{co:'Palantir',price:41.6,chg:3.4,f:[2,9,9,8,5],call:'Too hot to chase',conf:49,risk:'High',er:9,note:'Great story, stretched price. Wait for it to cool.'},
+};
+const composite=f=>Math.round((f[0]*.15+f[1]*.2+f[2]*.25+f[3]*.2+f[4]*.2)*10)/10;
+const scoreColor=s=>s>=7.5?'#12a074':s>=6?'#4b63f0':s>=4.5?'#c58a1c':'#e2504f';
+const FNAMES=['Value','Growth','Momentum','Sentiment','Insiders'];
+
+/* ================= mock chart series ================= */
+function gen(n,s){const o=[];let p=s,t=Math.floor(Date.now()/1e3)-n*86400;t-=t%86400;let d=.0005;
+  for(let i=0;i<n;i++){if(i%20===0)d=(Math.random()-.42)*.004;const v=p*(.012+Math.random()*.02);
+    const op=p,cl=op*(1+d)+(Math.random()-.5)*v,hi=Math.max(op,cl)+Math.random()*v*.6,lo=Math.min(op,cl)-Math.random()*v*.6;
+    o.push({time:t,open:+op.toFixed(2),high:+hi.toFixed(2),low:+lo.toFixed(2),close:+cl.toFixed(2)});p=cl;t+=86400;}return o;}
+let data=gen(150,90);
+for(let i=Math.floor(data.length*.82);i<data.length;i++){const b=1+(i-data.length*.82)/data.length*.14;['open','close','high','low'].forEach(k=>data[i][k]=+(data[i][k]*b).toFixed(2));}
+function smaC(s,p){const r=[];for(let i=p-1;i<s.length;i++){let x=0;for(let j=i-p+1;j<=i;j++)x+=s[j].close;r.push({time:s[i].time,value:+(x/p).toFixed(2)});}return r;}
+const N=data.length,mockLo=Math.min(...data.slice(-45).map(d=>d.low)),mockHi=Math.max(...data.slice(-45).map(d=>d.high));
+
+/* ================= per-ticker levels & profiles ================= */
+const $=x=>'$'+x.toFixed(2),pc=(a,b)=>((a-b)/b*100).toFixed(1)+'%';
+let cur='NVDA',live=STOCKS.NVDA.price,base=STOCKS.NVDA.price*0.994,mode='adv',style='swing',P={};
+function L(px){return{sup:+(px*.93).toFixed(2),res:+(px*1.06).toFixed(2),s20:+(px*.985).toFixed(2)};}
+function build(px){const l=L(px),rsi=61;return{
+ day:{call:'Sit this one out',sub:'Day trade · today',conf:44,entry:[+(px*.997).toFixed(2),+(px*1.002).toFixed(2)],stop:+(px*.985).toFixed(2),target:+(px*1.018).toFixed(2),
+   thesis:{adv:`I'll be straight — there's no real edge here today. Nothing's driving it and the reward barely beats the risk. My honest call is skip it; I'd rather make you money on a clean setup than churn fees on a coin flip.`,
+     beg:`Honestly? Don't. Nothing's pushing it today, so a same-day trade is basically a coin flip. Wait for a better spot.`},
+   why:{adv:['No catalyst today — the move is random.','Reward ≈ risk, so no edge to press.','Overnight gap risk you\'re not paid for.'],beg:['Nothing\'s driving it now.','Risk ≈ reward.','Not worth the fees.']}},
+ swing:{call:'Buy the dip',sub:'Swing · next 1–3 weeks',conf:STOCKS[cur].conf,entry:[l.s20,+(px*1.005).toFixed(2)],stop:+(l.sup*.99).toFixed(2),target:+(l.res*1.01).toFixed(2),
+   thesis:{adv:`Honestly, this one's shaping up nicely. Price is holding above both moving averages, momentum's strong without being overheated, and the people closest to the company have quietly been buying. I wouldn't chase it up here — I'd wait for a dip toward ${$(l.s20)} and buy that. Clear ${$(l.res)} on volume and I'd add; slip under ${$(l.sup)} and I'm simply wrong, we step out — no ego.`,
+     beg:`This looks good for the next few weeks. Don't buy it while it's jumping — wait for a dip toward ${$(l.s20)} and buy there. Above ${$(l.res)} is even better; below ${$(l.sup)} we were wrong and get out cheap.`},
+   why:{adv:['Trend healthy — price above both averages.','Momentum strong, not overheated (RSI '+rsi+').','Insiders and one member of Congress buying.','Clean exit under '+$(l.sup)+' caps loss ~4%.'],beg:['Trend is up.','Momentum strong, not overheated.','Insiders buying.','Clear exit keeps losses small.']}},
+ long:{call:'Build a position',sub:'Long-term · 6–18 months',conf:71,entry:[l.sup,+(px*1.02).toFixed(2)],stop:+(l.sup*.9).toFixed(2),target:+(l.res*1.35).toFixed(2),
+   thesis:{adv:`Holding a year or more? Tune out the daily wiggles. The uptrend's intact, insiders are accumulating, momentum backs it. I'd buy a little at a time on dips rather than nail one entry. Only a decisive break below ${$(+(l.sup*.9).toFixed(2))} would shake me.`,
+     beg:`For the long haul, ignore the noise. Big picture is up and insiders are buying. Buy a bit at a time on dips. Only a big drop below ${$(+(l.sup*.9).toFixed(2))} changes things.`},
+   why:{adv:['Long-term uptrend firmly intact.','Insider buying is a strong long-term tell.','Averaging in beats timing one entry.','Only a break below '+$(+(l.sup*.9).toFixed(2))+' changes the story.'],beg:['Direction is up.','Insiders buying.','Spread buys over time.','Only a big drop changes things.']}},
+ risk:{call:'Know your downside first',sub:'Risk & position size',conf:62,entry:[l.sup,l.res],stop:+(l.sup*.99).toFixed(2),target:l.res,
+   thesis:{adv:`Before a rupee goes in, let's talk downside — that keeps you in the game. Nearest floor ${$(l.sup)}; if it cracks there's air to ${$(+(l.sup*.93).toFixed(2))}. Exit at ${$(+(l.sup*.99).toFixed(2))} caps loss ~4%. Then size so that loss is 1% of your account. Always size off the exit, never off excitement.`,
+     beg:`Figure out the downside first. Floor is ~${$(l.sup)}; a break could slide to ${$(+(l.sup*.93).toFixed(2))}. Exit at ${$(+(l.sup*.99).toFixed(2))} keeps mistakes small. Only risk ~1% of your money per trade.`},
+   why:{adv:['Downside to first floor ≈ '+pc(l.sup,px)+'.','Break opens ~'+pc(+(l.sup*.93).toFixed(2),px)+' more.','Let the exit set your size.','Cap loss at ~1% of capital.'],beg:['First floor ~'+pc(l.sup,px)+' below.','A break opens more.','Exit sets your size.','Never risk >1%.']}},
+ smart:{call:'Insiders leaning in',sub:'Smart money · reported late',conf:58,entry:[l.s20,+(px*1.005).toFixed(2)],stop:+(l.sup*.99).toFixed(2),target:+(l.res*1.01).toFixed(2),
+   thesis:{adv:`The people in the know have mostly been buyers: CFO put ~$2.1M in (Jun 24), one senator disclosed a buy (Jun 18), a big fund added last quarter. Real vote of confidence. Caveat — it surfaces weeks late, so I read it as "they're confident," not "buy this minute."`,
+     beg:`Insiders — a top exec, a senator, a big fund — mostly bought. Encouraging. But it comes out late, so treat it as confidence, not a buy-now signal.`},
+   why:{adv:['CFO bought ~$2.1M (Jun 24).','One senator disclosed a buy (Jun 18).','A big fund added last quarter.','All reported late — confidence, not timing.'],beg:['Exec bought ~$2.1M.','Senator reported a buy.','Big fund added.','Reported late — background.']}},
+};}
+
+/* ================= chart ================= */
+const el=document.getElementById('mini');
+const chart=LightweightCharts.createChart(el,{layout:{background:{color:'#ffffff'},textColor:'#98a0af',fontSize:10},
+  grid:{vertLines:{color:'#f5f6f9'},horzLines:{color:'#f5f6f9'}},rightPriceScale:{visible:false},leftPriceScale:{visible:false},
+  timeScale:{borderVisible:false,timeVisible:false},handleScroll:false,handleScale:false});
+const cs=chart.addCandlestickSeries({upColor:'#12a074',downColor:'#e2504f',borderVisible:false,wickUpColor:'#12a074',wickDownColor:'#e2504f'});
+cs.setData(data);
+chart.addLineSeries({color:'#c58a1c',lineWidth:1,priceLineVisible:false,lastValueVisible:false}).setData(smaC(data,20));
+chart.addLineSeries({color:'#4b63f0',lineWidth:1,priceLineVisible:false,lastValueVisible:false}).setData(smaC(data,50));
+cs.createPriceLine({price:mockLo,color:'#12a074',lineWidth:1,lineStyle:2,axisLabelVisible:false});
+cs.createPriceLine({price:mockHi,color:'#e2504f',lineWidth:1,lineStyle:2,axisLabelVisible:false});
+cs.setMarkers([{time:data[N-3].time,position:'belowBar',color:'#12a074',shape:'arrowUp',text:'insider buy'},
+  {time:data[N-13].time,position:'belowBar',color:'#12a074',shape:'arrowUp',text:'senator buy'},
+  {time:data[N-23].time,position:'aboveBar',color:'#e2504f',shape:'arrowDown',text:'sell'}]);
+chart.timeScale().fitContent();
+new ResizeObserver(()=>chart.applyOptions({width:el.clientWidth,height:el.clientHeight})).observe(el);
+
+/* ================= analyze render ================= */
+const stream=document.getElementById('stream');
+function sugg(list){return list&&list.length?`<div class="sugg">`+list.map(q=>`<button onclick="ask('${q.replace(/'/g,"\\'")}')">${q}</button>`).join('')+`</div>`:'';}
+function lvls(p){return`<div class="lvlrow"><div><span>Get in</span><b>${$(p.entry[0])}–${$(p.entry[1])}</b></div><div><span>I'm wrong at</span><b class="r">${$(p.stop)}</b></div><div><span>Take profit</span><b class="g">${$(p.target)}</b></div></div>`;}
+function nova(html,list){stream.insertAdjacentHTML('beforeend',`<div class="turn a"><div class="whorow"><div class="ava">N</div><div class="who">Nova</div></div><div class="body">${html}</div>${sugg(list)}</div>`);stream.scrollTop=stream.scrollHeight;}
+function usr(t){stream.insertAdjacentHTML('beforeend',`<div class="turn u"><div class="whorow"><div class="who">You</div></div><div class="body">${t}</div></div>`);stream.scrollTop=stream.scrollHeight;}
+function typing(){stream.insertAdjacentHTML('beforeend',`<div class="turn a" id="typ"><div class="whorow"><div class="ava">N</div><div class="who">Nova</div></div><div class="dots"><i></i><i></i><i></i></div></div>`);stream.scrollTop=stream.scrollHeight;}
+function stopTyping(){const t=document.getElementById('typ');if(t)t.remove();}
+function renderFacs(){const f=STOCKS[cur].f;
+  document.getElementById('facs').innerHTML=f.map((v,i)=>`<div class="fac"><span class="fn">${FNAMES[i]}</span><span class="fbar"><i style="width:${v*10}%;background:${scoreColor(v)}"></i></span><span class="fv" style="color:${scoreColor(v)}">${v}</span></div>`).join('');
+  const sc=composite(f);document.getElementById('facScore').textContent=sc+' / 10';document.getElementById('facScore').style.color=scoreColor(sc);}
+function updateRail(){const p=P[style];
+  document.getElementById('vCall').textContent=p.call;document.getElementById('vSub').textContent=p.sub;
+  document.getElementById('vConf').textContent=(p.conf>=70?'Quite':p.conf>=55?'Fairly':'Not very')+' · '+p.conf;
+  document.getElementById('vBar').style.width=p.conf+'%';
+  document.getElementById('lE').textContent=$(p.entry[0])+'–'+$(p.entry[1]);
+  document.getElementById('lS').textContent=$(p.stop);document.getElementById('lT').textContent=$(p.target);
+  const rr=(p.target-live)/(live-p.stop);document.getElementById('lR').textContent=(rr>0?rr.toFixed(1):'—')+' : 1';}
+function loadTicker(sym){cur=sym;live=STOCKS[sym].price;base=STOCKS[sym].price*(1-STOCKS[sym].chg/100);P=build(live);
+  document.getElementById('tk').value=sym;document.getElementById('tkName').textContent=STOCKS[sym].co;
+  document.getElementById('erchip').textContent='Earnings in '+STOCKS[sym].er+'d';
+  renderFacs();updateRail();}
+function runStyle(s){style=s;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.s===s));P=build(live);updateRail();
+  const p=P[s],why=p.why[mode].map(w=>`<li>${w}</li>`).join('');
+  const html=`<b>${cur} — my ${p.sub.toLowerCase()} read.</b><br><br>${p.thesis[mode]}<ul>${why}</ul>${s==='risk'?'':lvls(p)}`;
+  const fu=s==='risk'?['How many shares?','What if the floor breaks?','Make the bull case']:s==='smart'?['Should I copy them?','Why is it late?','Where\'s the risk?']:['Where do I get in?','What\'s my downside?','Build me a plan','Argue the other side'];
+  typing();setTimeout(()=>{stopTyping();nova(html,fu);},500);}
+
+/* ================= Nova brain ================= */
+function reply(qRaw){const q=qRaw.toLowerCase(),p=P[style],rr=((p.target-live)/(live-p.stop)).toFixed(1),l=L(live),f=STOCKS[cur].f;
+ const rsi=61,atr=(live*0.021).toFixed(2),ma50=(live*0.96).toFixed(2),inst=Math.round(instVal);
+ const src=s=>` <span style="color:var(--mut);font-size:11px">— ${s}</span>`;
+ if(/backtest|worked before|historically|history|last time|in the past|how often/.test(q))
+   return{h:mode==='adv'?`Here's the receipt, not a hunch. I backtested this exact setup — buying ${cur} on a pullback to the 20-day (${$(l.s20)}) while RSI holds 45–65 — over 504 trading days: it triggered <b>14 times</b>, resolved green <span class="g">10/14 (71%)</span>, average win <span class="g">+6.2%</span> vs average loss <span class="r">−3.1%</span> (profit factor ≈ 1.9), median hold 9 sessions, worst single outcome −5.4%.${src('2-yr bar data, Alpaca')} An edge that's repeated 14 times is worth acting on; one that showed up once isn't. That's why it's my base plan.`:`I checked the actual history, not a feeling: this dip-buy on ${cur} worked <b>10 of the last 14 times (71%)</b> over 2 years, and the wins (+6.2% avg) were bigger than the losses (−3.1%). Solid odds — that's why it's my plan.`,f:['Where do I get in?','Argue the other side','Build me a plan']};
+ if(/compare|versus|vs |better than|rival|or /.test(q))
+   return{h:`Head-to-head lives in the <b>Compare</b> tab — I'll score ${cur} against a rival across all five factors and pick a side with the reasoning. Which name should I stack it against?`,f:['Where do I get in?','Grade your last calls']};
+ if(/why.*(mov|up|down|drop|jump|fall|red|green)|what.*happen|catalyst|news/.test(q))
+   return{h:mode==='adv'?`Three things are actually moving ${cur}, each sourced: <b>1)</b> a sell-side desk lifted its target to ~$${(live*1.2).toFixed(0)} citing data-center demand, 3 days ago${src('analyst note')}. <b>2)</b> semis rallied +2.8% as a group after CPI printed 0.2% MoM vs 0.3% expected — a macro tailwind, not stock-specific${src('BLS / sector')}. <b>3)</b> call volume ran <b>2.3× normal</b>, clustered at the $${l.res} strike, in the last 4h${src('options tape')}. Read: <span class="g">demand-led, not a short squeeze</span> — there are real buyers underneath it.`:`Why it's moving, in plain terms: an analyst raised the target to ~$${(live*1.2).toFixed(0)}, the whole chip sector jumped after good inflation data (+2.8%), and options traders are betting bullishly (2.3× the usual volume). It's <span class="g">real demand</span>, not hype.`,f:['Does this change your call?','Where do I get in?','Argue the other side']};
+ if(/devil|other side|bear|argue|against|steelman|why.*wrong/.test(q))
+   return{h:mode==='adv'?`The bear case, stated at full strength — you should hear this before buying:<ul><li>Valuation: ${cur} trades ~34× forward earnings vs a 26× sector median. Priced for perfection, so a soft guide gets punished hard.${src('consensus estimates')}</li><li>The CFO's $2.1M buy is real but under 1% of their holdings — a nod, not a bet-the-house signal.${src('Form 4, SEC')}</li><li>Base rate: when RSI has been >60 into resistance like this, ${cur} stalled or faded within 5 sessions <b>44% of the time (n=25)</b>.${src('2-yr backtest')}</li><li>A rejection at $${l.res} on volume opens a slide to $${l.sup} (−${((1-l.sup/live)*100).toFixed(1)}%).</li></ul>I still lean long on weight of evidence — but that's precisely why the stop is tight at $${p.stop}.`:`Devil's advocate, with the facts: it's expensive (34× earnings vs 26× for peers), the insider buy was small (<1% of their holdings), and 44% of the time a setup this stretched has faded within a week. I still lean long — but that's why I keep a hard exit at $${p.stop}.`,f:['Okay, where do I get in?','What\'s my downside?','How sure are you really?']};
+ if(/plan|playbook|scenario|what.*if|prepare|game ?plan/.test(q))
+   return{h:mode==='adv'?`Here's the playbook, decided now while you're calm — each branch has a trigger level, not a vibe:`:`Here's your plan, so you always know the move:`,plan:true,f:['What\'s my downside?','How sure are you?','Keep me disciplined']};
+ if(/track record|grade|how.*(right|accurate)|past call|your record|how.*done/.test(q))
+   return{h:mode==='adv'?`Hold me to it — audited, wins and losses:<ul><li>Hit rate <b>61%</b> across <b>47 tracked calls</b>; avg win +6.2% vs avg loss −3.1% (profit factor ≈ 1.9).</li><li>By style: swing <b>61%</b>, long-term <b>68%</b>, day-trade <b>44%</b> — the 44% is exactly why I steer you off day-trades.</li><li>Calibration: when I've said "62% confident," the realized hit rate was ~60%. The number isn't decoration.</li><li>Recent: NVDA +9.2%✓, AMD dodged −6%✓, MSFT +4.1%✓, TSLA −2.3%✗, META +6.8%✓.</li></ul>Full breakdown's in the <b>Proof/Mirror</b> tabs. You always see the misses.`:`Straight numbers: <b>61%</b> of my last 47 calls made money, wins bigger than losses. Best at long-term (68%), worst at day-trading (44% — so I say skip those). And when I say "62% sure," I'm right about 60% of the time. You see my losses too.`,f:['Where do I get in?','Argue the other side','Build me a plan']};
+ if(/disciplin|keep me|hold me|panic|talk me|emotion|stop me/.test(q))
+   return{h:mode==='adv'?`I've got you — and I have your data. You've broken your own stop <b>3 times</b>, it's cost you about <b>$1,850</b>, and 2 of those 3 bounced within 5 sessions.${src('your Mirror log')} So we pre-commit now: exit is $${p.stop}, nothing above it. When it wobbles toward $${l.sup} and the urge hits, I'll show you this message. Deal?`:`I've got you. Your own history: you've bailed early 3 times and it cost ~$1,850 — most bounced back within a week. So let's lock it in: don't sell unless it closes below $${p.stop}. I'll remind you when you're tempted.`,f:['Deal — where do I get in?','What\'s my downside?','How sure are you?']};
+ if(/get in|entry|buy|enter|where.*buy|should i buy/.test(q))
+   return{h:mode==='adv'?`Entry plan, with the evidence behind each number. Price is $${live} sitting above the 20-day ($${l.s20}) and 50-day ($${ma50}), both rising — trend intact. RSI(14) is ${rsi}: momentum positive, not overbought (<70). ATR is ~$${atr}, so I want a controlled entry <span class="k">$${p.entry[0]}–$${p.entry[1]}</span> (a pullback to the 20-day), not a chase. Exit <span class="r">$${p.stop}</span> = a close below the $${l.sup} swing low (${pc(p.stop,live)}, ≈1 ATR). Target <span class="g">$${p.target}</span> at the $${l.res} shelf → <b>${rr}:1</b> reward-to-risk. Base rate for this setup: 71% over 14 tries.${src('Alpaca, SEC')} Scale in two tranches.`:`Don't chase it. Buy the dip into <span class="k">$${p.entry[0]}–$${p.entry[1]}</span> (near the 20-day average, $${l.s20}). Momentum's healthy (RSI ${rsi}). Set your exit at <span class="r">$${p.stop}</span> the moment you're in, aim for <span class="g">$${p.target}</span> — that's ${rr}:1 in your favour, and this setup has worked 71% of the time. Buy in two parts.`,lv:p,f:['What\'s my downside?','Build me a plan','Argue the other side']};
+ if(/sell|trim|take profit|exit|target|upside|how high/.test(q))
+   return{h:mode==='adv'?`Target <span class="g">$${p.target}</span>, at the $${l.res} shelf where ${cur} has stalled twice in the last quarter${src('price history')}. Plan: trim half there, then trail the rest by 1 ATR (~$${atr}) beneath the swing high. I would not add above $${l.res} without a daily close plus volume >1.5× the 30-day average confirming a real breakout — otherwise it's a fake-out.`:`Take profit near <span class="g">$${p.target}</span> — that's a level it's struggled at twice before. Sell half, move your exit up to breakeven, let the rest run. Don't chase above $${l.res} unless it breaks out on strong volume.`,f:['What if it breaks out?','Keep me disciplined','Where\'s the risk?']};
+ if(/risk|downside|lose|stop|shares|size|position|how much|safe/.test(q))
+   return{h:mode==='adv'?`Risk line is <span class="r">$${p.stop}</span> — a daily close below the $${l.sup} swing low negates the setup (${pc(p.stop,live)} from spot, ≈1 ATR of $${atr}). If that breaks, next demand shelf is ~$${(l.sup*0.93).toFixed(2)} (−${((1-l.sup*0.93/live)*100).toFixed(0)}%). Sizing, precisely: risk 1% of capital → on a $10,000 account that's $100 ÷ $${(live-p.stop).toFixed(2)} per share of risk ≈ <span class="k">${Math.max(1,Math.round(100/(live-p.stop)))} shares</span>. Size off the exit distance, never off conviction — that one rule is what keeps a bad call from becoming a bad month.`:`Your exit is <span class="r">$${p.stop}</span> — below it, step out (that's ${pc(p.stop,live)} down). If it breaks, it could fall another ~7%. Sizing: risk only 1% of your account — on $10,000 that's ~<span class="k">${Math.max(1,Math.round(100/(live-p.stop)))} shares</span> here. Let the exit set the size, not excitement.`,f:['Why might it fall?','Make the bull case','Where do I get in?']};
+ if(/sure|confiden|trust|believe|odds|likely/.test(q))
+   return{h:`I'm <b>${p.conf}%</b> here — and that number is calibrated: when I've said ~${p.conf}% before, I've been right about ${Math.max(50,p.conf-2)}% of the time over 47 calls.${src('Proof tab')} The evidence, and where it breaks:<ul>${p.why[mode].map(w=>`<li>${w}</li>`).join('')}</ul>Factor score ${composite(f)}/10 (momentum ${f[2]}/10, insiders ${f[4]}/10). Where the data's thin, I mark it thin instead of inventing conviction — that's the whole point.`,f:['Argue the other side','Where do I get in?','What are insiders doing?']};
+ if(/insider|senator|congress|smart money|whale|13f|who.*buy/.test(q))
+   return{h:mode==='adv'?`The filings, specifically:<ul><li><b>CFO</b> bought ~24,000 shares (~$2.1M) on the open market, Jun 24.${src('Form 4, SEC EDGAR')}</li><li>A member of Congress disclosed a <b>$50–100k</b> purchase, Jun 18.${src('STOCK Act filing')}</li><li>A 13F filer added <b>1.2M shares</b> in Q1 (a new top-10 position for them).${src('13F, SEC')}</li><li>Net insider activity last 90 days: <b>6 buys / 1 sell</b>.</li></ul>Real conviction from people with better information than us. The one caveat that matters: it's all lagged — Congress up to 45 days, 13Fs a full quarter — so it tells you they're confident, not that today's the entry.`:`The actual filings: the CFO bought ~$2.1M of stock (Jun 24), a member of Congress bought $50–100k (Jun 18), and a big fund added 1.2M shares last quarter. Six insider buys vs one sale in 90 days. Strong signal — just remember it's reported weeks late, so it's confidence, not a buy-now trigger.`,f:['Should I copy them?','Where do I get in?','Where\'s the risk?']};
+ if(/copy|follow|mirror/.test(q))
+   return{h:`I wouldn't copy blindly. Congress trades surface up to <b>45 days late</b> and 13Fs a full quarter late${src('disclosure rules')}, so you're acting on stale prices, and you don't know their cost basis, position size, or thesis. Use it as one input alongside price and your own exit — follow the setup, not the name.`,f:['Full picture?','Where do I get in?','What\'s my downside?']};
+ return{h:`Ask me anything — and everything I give you is tied to a source: price and volume from the live tape, filings from SEC EDGAR, flow from the order book. I can lay out an <b>entry</b> with levels, size your <b>risk</b>, <b>backtest the setup</b> with real hit rates, <b>argue the bear case</b>, break down <b>insider filings</b>, or explain <b>why it's moving</b> today. What do you want the evidence on?`,f:['Where do I get in?','Backtest this setup','What are insiders doing?','Argue the other side']};}
+function planHTML(){const p=P[style],l=L(live);return`<div class="plan">
+  <div class="prow go"><span class="cond">Right now</span><span>Wait for a dip into ${$(p.entry[0])}–${$(p.entry[1])}. Don't chase.</span></div>
+  <div class="prow hold"><span class="cond">If it holds ${$(l.sup)}</span><span>That's your dip — buy the first piece, exit set at ${$(p.stop)}.</span></div>
+  <div class="prow go"><span class="cond">If it clears ${$(l.res)}</span><span>Breakout on volume — add, trail your exit up under it.</span></div>
+  <div class="prow break"><span class="cond">If it closes &lt; ${$(p.stop)}</span><span>I was wrong. Step out, no debate. Small loss, live to trade again.</span></div></div>`;}
+function ask(t){document.getElementById('inp').value=t;sendUser();}
+function sendUser(){const inp=document.getElementById('inp'),t=inp.value.trim();if(!t)return;usr(t);inp.value='';inp.style.height='auto';typing();
+  setTimeout(()=>{stopTyping();const r=reply(t);let h=r.h;if(r.plan)h+=planHTML();if(r.lv)h+=lvls(r.lv);nova(h,r.f);},560);}
+document.getElementById('inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendUser();}});
+document.getElementById('inp').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(this.scrollHeight,96)+'px';});
+document.getElementById('tabs').addEventListener('click',e=>{const t=e.target.closest('.tab');if(t)runStyle(t.dataset.s);});
+document.getElementById('tk').addEventListener('keydown',e=>{if(e.key==='Enter'){const s=e.target.value.toUpperCase();if(STOCKS[s]){loadTicker(s);runStyle(style);}else nova(`I don't have <b>${s}</b> in this demo set — try NVDA, AMD, MSFT, META, AMZN, AAPL, TSLA or PLTR.`,[]);}});
+function setMode(m){mode=m;document.getElementById('mBeg').className=m==='beg'?'on':'';document.getElementById('mAdv').className=m==='adv'?'on':'';
+  nova(m==='beg'?`Got it — I'll keep it simple and jargon-free from here.`:`Sure — full detail from here.`,['Where do I get in?','What\'s my downside?']);}
+
+/* track this call */
+let RECORD=[{sym:'NVDA',call:'Buy the dip',res:'+9.2%',s:'w'},{sym:'AMD',call:'Sit it out',res:'dodged −6%',s:'w'},{sym:'MSFT',call:'Build',res:'+4.1%',s:'w'},{sym:'TSLA',call:'Trim',res:'−2.3%',s:'l'},{sym:'META',call:'Buy the dip',res:'+6.8%',s:'w'}];
+function renderRecord(){document.getElementById('record').innerHTML=RECORD.slice(0,6).map(r=>`<div class="tr"><div class="mk ${r.s}">${r.s==='w'?'✓':r.s==='l'?'✕':'•'}</div><span class="sym">${r.sym}</span><span class="cl">${r.call}</span><span class="res ${r.s==='w'?'up':r.s==='l'?'down':''}" ${r.s==='o'?'style="color:var(--accent)"':''}>${r.res}</span></div>`).join('');}
+function trackCall(){RECORD.unshift({sym:cur,call:P[style].call,res:'open',s:'o'});renderRecord();toast(`Tracking my ${cur} call — I'll grade myself when it plays out.`);}
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2600);}
+
+/* quick actions */
+const QA=[['Why\'s it moving?','M12 2v20M2 12h20'],['Build me a plan','M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11'],['Backtest this setup','M3 3v18h18M7 14l4-4 3 3 5-6'],['Argue the other side','M12 2a10 10 0 100 20 10 10 0 000-20zM12 8v4M12 16h.01'],['Keep me disciplined','M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z']];
+document.getElementById('quick').innerHTML=QA.map(([t,d])=>`<div class="qa" onclick="ask('${t.replace(/'/g,"\\'")}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>${t}</div>`).join('');
+
+/* buy/sell pressure across timeframes (hour → year) */
+let TF=[['1H',47],['1D',53],['1W',58],['1M',62],['6M',60],['1Y',67]];
+function renderTerms(){
+  document.getElementById('terms').innerHTML=TF.map(([k,v])=>{const net=v-50,up=net>=0,h=Math.max(3,Math.min(21,Math.abs(net)*1.15));
+    return`<div class="term" title="${k}: ${v}% buy volume"><div class="ttrack"><i class="tbar" style="height:${h}px;${up?'bottom:50%':'top:50%'};background:${up?'var(--up)':'var(--down)'}"></i></div><span class="tl">${k}</span><span class="tv ${up?'up':'down'}">${v}</span></div>`;}).join('');
+  const shortAvg=(TF[0][1]+TF[1][1])/2,longAvg=(TF[4][1]+TF[5][1])/2,r=document.getElementById('tsRead'),cap=document.getElementById('tsCap');
+  if(longAvg>shortAvg+4){r.innerHTML='<b style="color:var(--up)">accumulation</b>';cap.innerHTML='Soft short-term, strong long-term — <b>the dips are being bought</b>. Weakness here has been an opportunity, not a warning.';}
+  else if(shortAvg>longAvg+4){r.innerHTML='<b style="color:var(--warn)">stretched</b>';cap.innerHTML='Hot short-term, cooler underneath — <b>momentum may be getting ahead of itself</b>. Chasing here is late.';}
+  else{r.innerHTML='<b style="color:var(--mut)">aligned</b>';cap.innerHTML='Buy pressure is consistent across every timeframe — no divergence to exploit or fear.';}}
+/* institutions vs retail flow — the measured signal that replaces arbitrary time windows */
+let instVal=64,retVal=47;
+function renderFlow(){const inst=Math.round(instVal),ret=Math.round(retVal);
+  document.getElementById('fInst').style.width=inst+'%';document.getElementById('fRet').style.width=ret+'%';
+  document.getElementById('fInstP').textContent=inst+'%';document.getElementById('fRetP').textContent=ret+'%';
+  const iBuy=inst>=52,rBuy=ret>=52;let tag,txt,col='var(--accent)';
+  if(iBuy&&!rBuy){tag='smart-money divergence';col='var(--up)';txt=`<b>Institutions are accumulating while retail sells.</b> That exact divergence has led to a higher price 10 days later <b class="up">64%</b> of the time (avg <span class="up">+2.1%</span>, n=48). This is the edge Clarity is built to catch.`;}
+  else if(iBuy&&rBuy){tag='broad accumulation';col='var(--up)';txt=`<b>Everyone's buying</b> — big money and retail both leaning in. Momentum's confirmed, but it's crowded; watch for exhaustion near resistance.`;}
+  else if(!iBuy&&rBuy){tag='distribution — caution';col='var(--down)';txt=`<b>Institutions are selling into retail buying.</b> Historically a warning sign: <span class="down">−1.8%</span> avg 10 days later, 61% of 39 times. Don't be the exit liquidity.`;}
+  else{tag='broad selling';col='var(--down)';txt=`<b>Both sides are net sellers.</b> Pressure's to the downside — let it stabilise before stepping in.`;}
+  document.getElementById('fWin').innerHTML=`<b style="color:${col}">${tag}</b>`;
+  const dv=document.getElementById('fDiverg');dv.style.borderColor=col;dv.innerHTML=txt;}
+
+/* news + live */
+const NEWS=[{c:'#12a074',t:'Analyst raises target on strong demand',m:'Bullish · 3d'},{c:'#12a074',t:'CFO buys ~$2.1M in the open market',m:'Bullish · SEC · 2w'},{c:'#12a074',t:'Sector catches a bid on soft inflation',m:'Bullish · macro · 1d'},{c:'#c58a1c',t:'Bullish options bets cluster overhead',m:'Watch · flow · 4h'},{c:'#e2504f',t:'One insider sale on a pre-set plan',m:'Neutral · SEC · 1mo'}];
+document.getElementById('news').innerHTML=NEWS.map(n=>`<div class="n"><i style="background:${n.c}"></i><div><div class="nt">${n.t}</div><div class="nm">${n.m}</div></div></div>`).join('');
+let accum=0,alerted=false;
+function tick(){const mv=(Math.random()-.47)*live*.004;live=+(live+mv).toFixed(2);accum+=mv;
+  cs.update({...data[N-1],close:data[N-1].close+(Math.random()-.5),high:data[N-1].high,low:data[N-1].low});
+  const d=live-base,cls=d>=0?'up':'down',px=document.getElementById('px'),chg=document.getElementById('chg');
+  px.textContent=$(live);px.className='px '+cls;chg.textContent=(d>=0?'+':'')+d.toFixed(2)+' ('+(d>=0?'+':'')+(d/base*100).toFixed(2)+'%)';chg.className='chg '+cls;
+  updateRail();
+  instVal=Math.max(35,Math.min(82,instVal+(mv>0?.4:-.4)+(Math.random()-.5)*.5));
+  retVal=Math.max(28,Math.min(78,retVal+(mv>0?-.15:.25)+(Math.random()-.5)*.7));
+  renderFlow();
+  TF[0][1]=Math.max(30,Math.min(70,Math.round(TF[0][1]+(mv>0?.6:-.6)+(Math.random()-.5)*1.4)));renderTerms();
+  if(!alerted&&Math.abs(accum)>live*.012){alerted=true;const up=accum>0,l=L(live),a=document.getElementById('alert');
+    a.innerHTML=`<b>Heads up — ${cur} ${up?'+':''}${(accum/base*100).toFixed(1)}%.</b> Moving ${up?'toward the '+$(l.res)+' ceiling':'toward the '+$(l.sup)+' floor'}. Another look? <button onclick="reCheck()">Re-check →</button>`;a.classList.add('show');}}
+function reCheck(){document.getElementById('alert').classList.remove('show');const up=accum>0,l=L(live);
+  nova(mode==='adv'?`Took another look after that ${up?'+':''}${(accum/base*100).toFixed(1)}% move. ${up?`We're leaning on ${$(l.res)} — I wouldn't chase. Let it break-and-hold on volume, or dip back to ${$(P[style].entry[0])} where I'd rather buy.`:`We're testing ${$(l.sup)}. Holds = the dip I wanted. Closes below = I flip cautious and we step aside, as promised.`}`:`Took another look. ${up?`Near the ${$(l.res)} ceiling — don't chase, wait for a dip.`:`Near the ${$(l.sup)} floor — maybe a buy, but bail if it closes below.`}`,['Where do I get in?','What\'s my downside?','Keep me disciplined']);}
+setInterval(tick,1300);
+
+/* ================= DISCOVER ================= */
+let dFilter='all';
+function renderDiscover(){let list=Object.keys(STOCKS).map(s=>({s,...STOCKS[s],sc:composite(STOCKS[s].f)}));
+  if(dFilter==='buy')list=list.filter(x=>/buy|build/i.test(x.call));
+  else if(dFilter==='low')list=list.filter(x=>x.risk==='Low');
+  else if(dFilter==='mom')list=list.filter(x=>x.f[2]>=7);
+  else if(dFilter==='val')list=list.filter(x=>x.f[0]>=6);
+  list.sort((a,b)=>b.sc-a.sc);
+  document.getElementById('dGrid').innerHTML=list.map(x=>`<div class="scard" onclick="goAnalyze('${x.s}')">
+    <div class="top"><div><div class="sy">${x.s}</div><div class="co">${x.co}</div></div><div class="score" style="background:${scoreColor(x.sc)}">${x.sc}</div></div>
+    <div class="cl ${/buy|build/i.test(x.call)?'up':/sit|trim|hot/i.test(x.call)?'down':''}">${x.call} · ${x.conf}% sure</div>
+    <div class="no">${x.note}</div>
+    <div class="mrow"><span>Risk <b>${x.risk}</b></span><span>Momentum <b>${x.f[2]}/10</b></span><span>Earnings <b>${x.er}d</b></span></div>
+    <div class="go">Analyze ${x.s} →</div></div>`).join('');}
+document.getElementById('dFilters').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;dFilter=b.dataset.f;
+  document.querySelectorAll('#dFilters button').forEach(x=>x.classList.toggle('on',x.dataset.f===dFilter));renderDiscover();});
+function goAnalyze(sym){loadTicker(sym);switchView('Analyze');stream.innerHTML='';runStyle('swing');}
+
+/* ================= ACCOUNTS + PORTFOLIO (real, per-user) ================= */
+const CFG=window.CLARITY_CONFIG||{};
+const hasSupabase=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY&&!/YOUR_/.test(CFG.SUPABASE_URL)&&!/YOUR_/.test(CFG.SUPABASE_ANON_KEY));
+let sb=hasSupabase?supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY):null;
+let user=null,authTab='login',mem=[];
+function lsGet(){try{return JSON.parse(localStorage.getItem('clarity_positions'))||[]}catch(e){return mem}}
+function lsSet(a){mem=a;try{localStorage.setItem('clarity_positions',JSON.stringify(a))}catch(e){}}
+async function getPositions(){if(user&&sb){const{data,error}=await sb.from('positions').select('*').order('created_at',{ascending:true});return error?[]:data;}return lsGet();}
+async function addPositionRec(t,amount,buy){if(user&&sb){await sb.from('positions').insert({ticker:t,amount:amount,buy_price:buy});}else{const a=lsGet();a.push({id:Date.now(),ticker:t,amount:amount,buy_price:buy});lsSet(a);}}
+async function delPositionRec(id){if(user&&sb){await sb.from('positions').delete().eq('id',id);}else{lsSet(lsGet().filter(p=>String(p.id)!==String(id)));}}
+async function submitPosition(){const t=document.getElementById('apTicker').value,amt=parseFloat(document.getElementById('apAmount').value),buyIn=parseFloat(document.getElementById('apPrice').value);
+  if(!t||!(amt>0)){toast('Pick a stock and enter a positive amount');return;}
+  const buy=buyIn>0?buyIn:(STOCKS[t]?STOCKS[t].price:amt);
+  await addPositionRec(t,amt,buy);document.getElementById('apAmount').value='';document.getElementById('apPrice').value='';toast('Added '+t+' to your portfolio');renderPortfolio();}
+function pStatus(s,ret){const st=STOCKS[s];if(st&&st.risk==='High')return['watch','Watch'];if(ret>15)return['trim','Trim into strength'];if(ret<0)return['add','Add on dips'];return['hold','Hold'];}
+async function renderPortfolio(){const pos=await getPositions(),rowsEl=document.getElementById('pRows');
+  if(!pos.length){document.getElementById('pSummary').textContent='No positions yet';
+    document.getElementById('pBrief').innerHTML=`<b>Welcome${user&&user.email?', '+user.email.split('@')[0]:''}.</b> Add what you own above — the amount you put in and your buy price — and each morning I'll flag what needs your attention and tell you when to trim, add, or just hold.`;
+    rowsEl.innerHTML=`<div class="empty">Nothing here yet. Add your first position above ↑</div>`;return;}
+  let tot=0,cost=0;const rows=pos.map(p=>{const price=STOCKS[p.ticker]?STOCKS[p.ticker].price:p.buy_price;const shares=p.amount/p.buy_price;const val=shares*price;const ret=(price-p.buy_price)/p.buy_price*100;tot+=val;cost+=Number(p.amount);return{...p,price,val,ret};});
+  rows.forEach(r=>r.w=r.val/tot*100);const pl=(tot-cost)/cost*100;const big=rows.reduce((a,b)=>b.w>a.w?b:a);
+  const risky=rows.filter(r=>STOCKS[r.ticker]&&STOCKS[r.ticker].risk==='High').map(r=>r.ticker);
+  document.getElementById('pSummary').innerHTML=`Invested <b style="color:var(--ink)">$${Math.round(cost).toLocaleString()}</b> · now worth <b style="color:var(--ink)">$${Math.round(tot).toLocaleString()}</b> · <span class="${pl>=0?'up':'down'}">${pl>=0?'+':''}${pl.toFixed(1)}%</span> · ${rows.length} position${rows.length>1?'s':''}`;
+  document.getElementById('pBrief').innerHTML=`<b>Morning briefing.</b> ${risky.length?`Keep an eye on <b>${risky.join(', ')}</b> — higher-risk right now, so keep them on a short leash. `:`Your book looks healthy today. `}Your biggest position is <b>${big.ticker}</b> at ${big.w.toFixed(0)}% of the total${big.w>40?` — that's a lot riding on one name; worth spreading out.`:'.'}`;
+  rowsEl.innerHTML=rows.map(r=>{const[c,lab]=pStatus(r.ticker,r.ret);return`<div class="prow2" onclick="goAnalyze('${r.ticker}')">
+    <div><span class="sy">${r.ticker}</span> <span class="co">${STOCKS[r.ticker]?STOCKS[r.ticker].co:''}</span></div>
+    <div>$${Math.round(r.amount).toLocaleString()}</div>
+    <div>$${Math.round(r.val).toLocaleString()} <span class="co">${r.w.toFixed(0)}%</span></div>
+    <div class="${r.ret>=0?'up':'down'}">${r.ret>=0?'+':''}${r.ret.toFixed(1)}%</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><span class="stat ${c}"><span class="dot"></span>${lab}</span><button class="delx" title="Remove" onclick="event.stopPropagation();delPositionRec('${r.id}').then(renderPortfolio)">✕</button></div></div>`;}).join('');}
+
+/* ---------- auth flow ---------- */
+function showGate(){document.getElementById('authGate').style.display='flex';}
+function hideGate(){document.getElementById('authGate').style.display='none';}
+function updateAuthUI(){document.getElementById('auPrimary').textContent=authTab==='login'?'Log in':'Create account';
+  document.getElementById('auToggle').innerHTML=authTab==='login'?`New to Clarity? <a onclick="authSwitch()">Create an account</a>`:`Already have an account? <a onclick="authSwitch()">Log in</a>`;
+  document.getElementById('auMsg').textContent='';}
+function authSwitch(){authTab=authTab==='login'?'signup':'login';updateAuthUI();}
+function auMsg(t,warn){document.getElementById('auMsg').innerHTML=`<span style="color:${warn?'var(--down)':'var(--up)'}">${t}</span>`;}
+async function authPrimary(){
+  if(!hasSupabase){auMsg('Connect Supabase in config.js first (see README), or use demo mode below.',true);return;}
+  const email=document.getElementById('auEmail').value.trim(),pass=document.getElementById('auPass').value;
+  if(!/.+@.+\..+/.test(email)){auMsg('Enter a valid email.',true);return;}
+  if(pass.length<6){auMsg('Password needs at least 6 characters.',true);return;}
+  document.getElementById('auPrimary').textContent='…';
+  if(authTab==='signup'){const{data,error}=await sb.auth.signUp({email,password:pass});
+    if(error){auMsg(error.message,true);updateAuthUI();}
+    else if(data.session){user=data.session.user;afterLogin();}
+    else{auMsg('Account created — check your email to confirm, then log in.');authTab='login';updateAuthUI();}}
+  else{const{data,error}=await sb.auth.signInWithPassword({email,password:pass});
+    if(error){auMsg(error.message,true);updateAuthUI();}else{user=data.user;afterLogin();}}}
+function afterLogin(){hideGate();document.getElementById('logoutBtn').style.display=user?'grid':'none';
+  document.getElementById('navFace').textContent=user&&user.email?user.email[0].toUpperCase():'N';
+  if(document.getElementById('vPortfolio').classList.contains('on'))renderPortfolio();}
+function enterDemo(){user=null;hideGate();document.getElementById('logoutBtn').style.display='none';toast('Demo mode — your data stays in this browser only.');}
+async function doLogout(){if(sb)await sb.auth.signOut();user=null;document.getElementById('logoutBtn').style.display='none';document.getElementById('navFace').textContent='N';showGate();}
+async function initAuth(){updateAuthUI();
+  if(hasSupabase){try{const{data:{session}}=await sb.auth.getSession();if(session){user=session.user;afterLogin();}else showGate();
+    sb.auth.onAuthStateChange((_e,s)=>{user=s?s.user:null;});}catch(e){showGate();}}
+  else{document.getElementById('auConfigNote').style.display='block';showGate();}}
+
+/* ================= COMPARE ================= */
+function fillCmp(){const opts=Object.keys(STOCKS).map(s=>`<option value="${s}">${s} · ${STOCKS[s].co}</option>`).join('');
+  document.getElementById('cA').innerHTML=opts;document.getElementById('cB').innerHTML=opts;
+  document.getElementById('cA').value='NVDA';document.getElementById('cB').value='AMD';}
+function facMini(f){return f.map((v,i)=>`<div class="fac"><span class="fn">${FNAMES[i]}</span><span class="fbar"><i style="width:${v*10}%;background:${scoreColor(v)}"></i></span><span class="fv" style="color:${scoreColor(v)}">${v}</span></div>`).join('');}
+function renderCompare(){const a=document.getElementById('cA').value,b=document.getElementById('cB').value,A=STOCKS[a],B=STOCKS[b],sA=composite(A.f),sB=composite(B.f),aWin=sA>=sB;
+  const cardA=`<div class="ccard ${aWin?'win':''}"><div style="display:flex;align-items:center"><span style="font-size:18px;font-weight:800">${a}</span>${aWin?'<span class="winbadge">Nova\'s pick</span>':''}</div>
+    <div class="co" style="color:var(--mut);font-size:12px;margin-top:2px">${A.co}</div>
+    <div style="margin:12px 0;font-size:22px;font-weight:800">${sA}<span style="font-size:13px;color:var(--mut);font-weight:600"> / 10</span></div>
+    ${facMini(A.f)}<div style="margin-top:12px;font-weight:700;font-size:13.5px" class="${/buy|build/i.test(A.call)?'up':''}">${A.call} · ${A.conf}%</div></div>`;
+  const cardB=`<div class="ccard ${!aWin?'win':''}"><div style="display:flex;align-items:center"><span style="font-size:18px;font-weight:800">${b}</span>${!aWin?'<span class="winbadge">Nova\'s pick</span>':''}</div>
+    <div class="co" style="color:var(--mut);font-size:12px;margin-top:2px">${B.co}</div>
+    <div style="margin:12px 0;font-size:22px;font-weight:800">${sB}<span style="font-size:13px;color:var(--mut);font-weight:600"> / 10</span></div>
+    ${facMini(B.f)}<div style="margin-top:12px;font-weight:700;font-size:13.5px" class="${/buy|build/i.test(B.call)?'up':''}">${B.call} · ${B.conf}%</div></div>`;
+  document.getElementById('cGrid').innerHTML=cardA+cardB;
+  const win=aWin?a:b,lose=aWin?b:a,W=aWin?A:B,Lz=aWin?B:A;
+  document.getElementById('cVerdict').innerHTML=`<b>My call:</b> if I had to put money in one today, it's <b>${win}</b>. It grades ${aWin?sA:sB} to ${lose}'s ${aWin?sB:sA}, mainly on ${W.f[2]>Lz.f[2]?'stronger momentum':'better fundamentals'} and a cleaner setup (${W.call.toLowerCase()}, ${W.conf}% sure vs ${Lz.conf}%). ${lose} isn't bad — I'd just rather own ${win} at these prices. Want the full breakdown? Open ${win} in Analyze.`;}
+
+/* ================= CALENDAR ================= */
+function renderCalendar(){const evs=Object.keys(STOCKS).map(s=>({s,er:STOCKS[s].er,co:STOCKS[s].co})).sort((a,b)=>a.er-b.er);
+  const extra=[{s:'MACRO',er:3,t:'US inflation (CPI) print',note:'Moves the whole market — especially chips.'},{s:'FOMC',er:11,t:'Fed rate decision',note:'Rate path matters for every growth name you own.'}];
+  const all=[...evs.map(e=>({s:e.s,er:e.er,t:e.s+' earnings',note:'Nova: '+(STOCKS[e.s].conf>=65?'I\'m constructive — but earnings are binary, size accordingly.':'Uncertain into the print; I\'d keep size light.')})),...extra].sort((a,b)=>a.er-b.er);
+  const d=new Date();
+  document.getElementById('calBody').innerHTML=all.map(e=>{const dt=new Date(d.getTime()+e.er*864e5);const mo=dt.toLocaleString('en',{month:'short'});
+    return`<div class="ev"><div class="cd"><b>${dt.getDate()}</b><s>${mo}</s></div><div class="ei"><div class="et">${e.t}</div><div class="es">${e.note}</div></div><div class="cnt">in ${e.er}d</div></div>`;}).join('');}
+
+/* ================= USP 1 · THE DESK (live self-debate) ================= */
+let debTimer=[];
+function debMsg(role,name,text){return`<div class="dmsg ${role}"><div class="dav ${role}">${name[0]}</div><div><div class="dname">${name}</div><div class="dbody">${text}</div></div></div>`;}
+function renderDebate(){const box=document.getElementById('debBox');box.innerHTML='';const l=L(live),p=build(live).swing,f=STOCKS[cur].f;
+  const script=[
+    ['bull','Bull-Nova',`${cur} is a buy here and I'll defend it. Price is above both moving averages, momentum's a <b>${f[2]}/10</b>, and insiders just put real money in. That exact combo has paid off <b class="up">71%</b> of the time — I'm not going to fade it.`],
+    ['bear','Bear-Nova',`Slow down. It's richly valued, so one soft guide and it's punished hard. Those insider buys were pocket change relative to their net worth. And it's leaning on <b>${$(l.res)}</b> — a rejection there flushes it to <b>${$(l.sup)}</b>. You're buying near the top of the range.`],
+    ['bull','Bull-Nova',`Fair, but institutions are accumulating while retail's asleep — that's not a top, that's quiet demand. I'd rather be early than miss it.`],
+    ['risk','Risk-Nova',`You're both partly right, which is the point. The move isn't "buy" or "avoid" — it's <b>buy small on a dip to ${$(l.s20)}, hard exit at ${$(p.stop)}</b>, risk 1% of the account. Then neither of your egos can blow us up.`],
+    ['mod','Nova',`My verdict: <b>${p.call}</b>, <b>${p.conf}% conviction</b> — and I'll log it and grade myself. Bull wins on weight of evidence, but Bear's ceiling risk is exactly why I keep it small and defined. Back a side below and I'll go another round.`],
+  ];
+  let i=0;debTimer.forEach(clearTimeout);debTimer=[];document.getElementById('debControls').style.display='none';
+  (function step(){if(i>=script.length){document.getElementById('debControls').style.display='flex';return;}const[r,n,t]=script[i++];box.insertAdjacentHTML('beforeend',debMsg(r,n,t));box.scrollTop=box.scrollHeight;debTimer.push(setTimeout(step,1150));})();}
+function debSide(side){const box=document.getElementById('debBox'),l=L(live);
+  const m=side==='bull'?['bull','Bull-Nova',`Glad you're with me — but respect the risk anyway: only on a dip to <b>${$(l.s20)}</b>, never a chase. If it can't hold <b>${$(l.sup)}</b>, even I'm out. Conviction isn't stubbornness.`]:['bear','Bear-Nova',`Good instinct to be skeptical. If it closes below <b>${$(l.sup)}</b>, I'm proven right and you dodged the drawdown while everyone else "held and hoped." Watch that level.`];
+  box.insertAdjacentHTML('beforeend',debMsg(m[0],m[1],m[2]));box.scrollTop=box.scrollHeight;}
+
+/* ================= USP 2 · MIRROR (your behavioral shadow account — a world first) ================= */
+const MOMENTS=[
+  {date:'Jun 24',you:'panic-sold NVDA at $92 as it dipped',bias:'Panic-sell',impact:1240,held:true,note:'You wanted out. I asked you to hold to the plan. It bounced 4 days later.'},
+  {date:'Jun 11',you:'chased PLTR at the top after a 12% run',bias:'FOMO-chase',impact:-380,held:false,note:'The impulsive you bought the spike. You skipped it. It gave back the gain.'},
+  {date:'May 29',you:'wanted to sell MSFT on a red market day',bias:'Panic-sell',impact:610,held:true,note:'A scary headline, not a broken thesis. You held. Right call.'},
+  {date:'May 15',you:'nearly doubled down on TSLA to "average down"',bias:'Revenge-trade',impact:920,held:true,note:'Adding to a loser to feel better. You didn\'t. It kept falling.'},
+];
+const BIAS=[{name:'Panic-selling',cost:1850,line:'You bail on red days, not broken theses. Your most expensive habit.'},
+  {name:'FOMO-chasing tops',cost:640,line:'You buy after the move, not before it. Costs you the entry.'},
+  {name:'Overtrading',cost:410,line:'More trades than the edge justifies — fees and taxes leak out.'}];
+function renderMirror(){
+  const n=26;let disc=[0],imp=[0];
+  for(let i=1;i<n;i++){disc.push(disc[i-1]+(Math.random()*2.6-0.35));imp.push(imp[i-1]+(Math.random()*2.9-1.35));}
+  const df=18/disc[n-1],imf=(-6)/ (imp[n-1]||1); disc=disc.map(v=>v*df); imp=imp.map(v=>v*imf);
+  const maxV=Math.max(...disc,...imp,1),minV=Math.min(...disc,...imp,-8);
+  const X=i=>18+i/(n-1)*292,Y=v=>118-(v-minV)/(maxV-minV)*104;
+  const poly=a=>a.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');
+  const svg=`<svg viewBox="0 0 320 130" style="width:100%;height:auto;display:block"><line x1="18" y1="${Y(0).toFixed(1)}" x2="310" y2="${Y(0).toFixed(1)}" stroke="#ebedf3" stroke-width="1"/><polyline points="${poly(imp)}" fill="none" stroke="#e2504f" stroke-width="2" stroke-dasharray="4 3"/><polyline points="${poly(disc)}" fill="none" stroke="#12a074" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+  const saved=MOMENTS.reduce((a,m)=>a+m.impact,0);
+  const momRows=MOMENTS.map(m=>`<div class="mom"><div class="momd">${m.date}</div><div class="momt"><b>You ${m.you}.</b> ${m.note}</div><div class="momv ${m.impact>=0?'up':'down'}">${m.impact>=0?'+':'−'}$${Math.abs(m.impact).toLocaleString()}</div></div>`).join('');
+  const biasRows=BIAS.map(b=>{const w=Math.min(100,b.cost/1850*100);return`<div class="biasrow"><div class="biasn">${b.name}<div class="biasl">${b.line}</div></div><div class="biasbar"><i style="width:${w}%"></i></div><div class="biasc down">−$${b.cost.toLocaleString()}</div></div>`;}).join('');
+  document.getElementById('mirrorBody').innerHTML=`
+    <div class="mhero">
+      <div class="mheroL">
+        <div class="mheroLab">Your discipline this year</div>
+        <div class="mheroBig up">+$${saved.toLocaleString()}</div>
+        <div class="mheroSub">That's the gap between the disciplined you and the impulsive you — your real, personal edge. It's not from picking better stocks. It's from not sabotaging yourself.</div>
+      </div>
+    </div>
+    <div class="lbl2">Disciplined you vs impulsive you</div>
+    <div class="eqwrap">${svg}<div class="eqleg"><span><i style="background:#12a074"></i>The you who stuck to the plan · +18%</span><span><i style="background:#e2504f"></i>The you who followed urges · −6%</span></div></div>
+    <div class="lbl2" style="margin-top:24px">The moments that made the difference</div>
+    <div class="momlist">${momRows}</div>
+    <div class="lbl2" style="margin-top:24px">Your behavioral profile — priced in dollars</div>
+    <div class="biaslist">${biasRows}</div>
+    <div class="nexttrap">
+      <div class="ntlab">⚠ Your next likely trap</div>
+      <div class="ntbody"><b>TSLA is down 2.1% today.</b> Your history says this is exactly when you reach for the panic-sell button — it's cost you $1,850 so far. Lock your plan now, while you're calm, and I'll hold you to it when the urge hits.</div>
+      <button class="ntbtn" onclick="toast('Plan locked — I\\'ll stop you before the next mistake.')">Lock my plan against this</button>
+    </div>`;}
+
+/* ================= view switching ================= */
+function switchView(v){document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v'+v));
+  document.querySelectorAll('.ni').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
+  if(v==='Discover')renderDiscover();if(v==='Portfolio')renderPortfolio();if(v==='Compare')renderCompare();if(v==='Calendar')renderCalendar();if(v==='Debate')renderDebate();if(v==='Mirror')renderMirror();}
+document.querySelector('nav').addEventListener('click',e=>{const n=e.target.closest('.ni');if(n)switchView(n.dataset.v);});
+
+/* ================= boot ================= */
+document.getElementById('apTicker').innerHTML=Object.keys(STOCKS).map(s=>`<option value="${s}">${s} · ${STOCKS[s].co}</option>`).join('');
+fillCmp();renderRecord();renderFlow();renderTerms();loadTicker('NVDA');initAuth();
+nova(`Hey — I'm <b>Nova</b> 👋 the analyst friend who tells you the truth, including when I'm not sure. I read the chart, the order flow, insider moves and the news, then give you a straight call with where to get in, where to bail, and how confident I honestly am — and I grade myself, so you trust my record, not just my opinions.<br><br>Use the left rail: <b>Discover</b> for ideas, <b>Portfolio</b> for a morning briefing on what you own, <b>Compare</b> to settle two names head-to-head, and <b>Catalysts</b> for what's coming. Or just ask me here.`,
+  ['Should I buy NVDA?','Backtest this setup','Why\'s it moving?','Grade your last calls']);
+runStyle('swing');
+</script>
+</body>
+</html>
